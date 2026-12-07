@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tienda Engine</title>
-<meta name="claude:search" content="Tienda en línea para tablet con estilo de editor de motor de videojuegos: paneles oscuros, jerarquía de categorías, inspector y barra de estado. Permite dar de alta y eliminar productos, ver el catálogo con carruseles de imágenes, agregar al carrito y abrir una calculadora flotante. Parecido a una tienda tipo POS o a la interfaz de Unity o Godot.">
+<meta name="claude:search" content="Tienda en línea para tablet con estilo de editor de motor de videojuegos en tonos neón: paneles oscuros con brillos turquesa y magenta, jerarquía de categorías, inspector y barra de estado. Permite dar de alta y eliminar productos, ver el catálogo con carruseles de imágenes, agregar al carrito y abrir una calculadora flotante. Parecido a una tienda tipo POS o a la interfaz de Unity o Godot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: herramienta de trabajo, precisa, de motor de juego; calmada pero con carácter.
    IDEA: la tienda se comporta como el editor de un motor: jerarquía, viewport, inspector, consola de estado.
    PICTURE: el viewport con el carrusel destacado y la rejilla de productos, cada uno con su mini carrusel.
-   COLOUR and TYPE: grafito profundo, paneles escalonados, verde-turquesa de selección y coral para acciones; Chakra Petch + IBM Plex.
+   COLOUR and TYPE: neón discreto: negro azulado, turquesa eléctrico para acciones y magenta para alertas, brillo solo en lo activo; Chakra Petch + IBM Plex.
    LAYOUT: barra de menú, 3 paneles en horizontal (tablet), inspector como hoja deslizable en pantallas angostas, barra de estado. */
-:root{color-scheme:light dark;
---bg:light-dark(#e7eaef,#0f1114);--p1:light-dark(#f6f7f9,#171a1f);--p2:light-dark(#ffffff,#1e2229);--p3:light-dark(#e9ecf1,#272c35);
---line:light-dark(#d2d7df,#2d333d);--ink:light-dark(#151920,#e6e9ef);--mute:light-dark(#5b6472,#8d96a6);
---acc:light-dark(#0c9c86,#2fe0c2);--acc-ink:light-dark(#fff,#06231e);--hot:light-dark(#e2502e,#ff6d4d);--sel:light-dark(#0c9c8622,#2fe0c21f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;
+--bg:#07080d;--p1:#0d0f17;--p2:#121521;--p3:#191d2c;
+--line:#232842;--ink:#e9ecff;--mute:#8a90b2;
+--acc:#00f0ff;--acc-ink:#021418;--hot:#ff2bd6;--sel:#00f0ff1a;
+--glow:0 0 10px #00f0ff55,0 0 2px #00f0ffaa;--glowH:0 0 10px #ff2bd666}
+:root[data-theme]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -26,6 +27,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .num{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+body{background:radial-gradient(1200px 600px at 80% -10%,#00f0ff10,transparent 60%),radial-gradient(900px 500px at -10% 110%,#ff2bd60d,transparent 60%),var(--bg)}
+.logo h1{text-shadow:0 0 12px #00f0ff66}
+.tb.pri,.ib.add,.keys .eq,.hero .cap .tb{box-shadow:var(--glow)}
+.tb:hover,.node:hover{border-color:var(--acc);box-shadow:0 0 8px #00f0ff33}
+.node.on{box-shadow:inset 2px 0 0 var(--acc)}
+.card:hover{border-color:#00f0ff66}
+.card.sel{box-shadow:var(--glow)!important}
+.price{color:var(--acc);text-shadow:0 0 10px #00f0ff44}
+.badge{box-shadow:var(--glowH)}
+.tb.danger:hover,.ib.del:hover{box-shadow:var(--glowH)}
+.keys .op{text-shadow:0 0 8px #00f0ff66}
+.disp output{color:var(--acc);text-shadow:0 0 14px #00f0ff55}
+#stSave::before{box-shadow:0 0 6px currentColor}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -49,7 +63,7 @@ button{cursor:pointer}
 <header class="bar">
   <div class="logo">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="var(--p3)" stroke="var(--line)"/><path d="M9 12l8-5 8 5v10l-8 5-8-5z" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 12l8 5 8-5M17 17v10" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linejoin="round"/></svg>
-    <div><h1>Tienda Engine</h1><small>Editor de catálogo · <span id="ver">v1.0.0</span></small></div>
+    <div><h1>Tienda Engine</h1><small>Editor de catálogo · <span id="ver">v1.1.0</span></small></div>
   </div>
   <button class="tb" id="bCat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="lbl">Catálogo</span></button>
   <button class="tb" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Alta de producto</span></button>
@@ -292,7 +306,7 @@ button{cursor:pointer}
 
 <script>
 {
-const VERSION='1.0.0', KEY='tiendaEngine.v1';
+const VERSION='1.1.0', KEY='tiendaEngine.v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mxn=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'});
