@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tienda Engine</title>
+<meta name="claude:search" content="Tienda en línea para tablet con estilo de editor de motor de videojuegos: paneles oscuros, jerarquía de categorías, inspector y barra de estado. Permite dar de alta y eliminar productos, ver el catálogo con carruseles de imágenes, agregar al carrito y abrir una calculadora flotante. Parecido a una tienda tipo POS o a la interfaz de Unity o Godot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo, precisa, de motor de juego; calmada pero con carácter.
+   IDEA: la tienda se comporta como el editor de un motor: jerarquía, viewport, inspector, consola de estado.
+   PICTURE: el viewport con el carrusel destacado y la rejilla de productos, cada uno con su mini carrusel.
+   COLOUR and TYPE: grafito profundo, paneles escalonados, verde-turquesa de selección y coral para acciones; Chakra Petch + IBM Plex.
+   LAYOUT: barra de menú, 3 paneles en horizontal (tablet), inspector como hoja deslizable en pantallas angostas, barra de estado. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7eaef,#0f1114);--p1:light-dark(#f6f7f9,#171a1f);--p2:light-dark(#ffffff,#1e2229);--p3:light-dark(#e9ecf1,#272c35);
+--line:light-dark(#d2d7df,#2d333d);--ink:light-dark(#151920,#e6e9ef);--mute:light-dark(#5b6472,#8d96a6);
+--acc:light-dark(#0c9c86,#2fe0c2);--acc-ink:light-dark(#fff,#06231e);--hot:light-dark(#e2502e,#ff6d4d);--sel:light-dark(#0c9c8622,#2fe0c21f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Chakra Petch",sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.num{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--p1);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.logo svg{flex:none}
+.logo h1{font-size:20px;letter-spacing:.01em}
+.logo small{display:block;color:var(--mute);font-size:13px;font-family:"IBM Plex Sans"}
+.tb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--p2);font-weight:500;font-size:15px}
+.tb:hover{border-color:var(--acc)}
+.tb.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent;font-weight:600}
+.tb svg{width:18px;height:18px;flex:none}
+.badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--hot);color:#fff;font-size:13px;display:inline-grid;place-items:center;font-weight:600}
+@media(max-width:700px){.tb .lbl{display:none}.tb{padding:0 12px}}
+</style>
+<div class="app">
+<header class="bar">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="var(--p3)" stroke="var(--line)"/><path d="M9 12l8-5 8 5v10l-8 5-8-5z" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 12l8 5 8-5M17 17v10" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    <div><h1>Tienda Engine</h1><small>Editor de catálogo · <span id="ver">v1.0.0</span></small></div>
+  </div>
+  <button class="tb" id="bCat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="lbl">Catálogo</span></button>
+  <button class="tb" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Alta de producto</span></button>
+  <button class="tb" id="bCalc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span class="lbl">Calculadora</span></button>
+  <button class="tb" id="bData"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Datos</span></button>
+  <button class="tb pri" id="bCart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg><span class="lbl">Carrito</span><span class="badge" id="cartN">0</span></button>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:230px minmax(0,1fr) 340px;min-height:0}
+.panel{background:var(--p1);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mute);font-weight:600}
+.ph b{color:var(--ink);font-family:"Chakra Petch";font-size:15px}
+.tree{padding:8px;overflow:auto;flex:1}
+.search{margin:10px;position:relative}
+.search input{width:100%;min-height:44px;padding:0 12px 0 38px;border-radius:8px;border:1px solid var(--line);background:var(--p2);font-size:16px}
+.search svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--mute)}
+.node{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:6px;background:none;text-align:start;font-size:15px}
+.node:hover{background:var(--p3)}
+.node.on{background:var(--sel);color:var(--acc);font-weight:600}
+.node .c{margin-inline-start:auto;color:var(--mute);font-size:13px}
+.node i{width:10px;height:10px;border-radius:3px;flex:none}
+.sort{margin:0 10px 10px;display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.sort select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--p2);padding:0 10px;font-size:16px}
+@media(max-width:1100px){.main{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.side{display:none}.side.open{display:flex;position:fixed;inset:0 auto 0 0;width:min(300px,85vw);z-index:40;box-shadow:0 0 0 100vmax #0007}}
+</style>
+<div class="main">
+<aside class="panel side" id="side">
+  <div class="ph"><b>Jerarquía</b><span id="countAll" class="num"></span></div>
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></label>
+  <label class="sort">Ordenar<select id="ord"><option value="new">Más recientes</option><option value="pa">Precio: menor a mayor</option><option value="pd">Precio: mayor a menor</option><option value="az">Nombre A–Z</option></select></label>
+  <nav class="tree" id="tree"></nav>
+</aside>
+
+<style>
+.view{overflow:auto;min-height:0;padding:16px clamp(12px,2vw,24px) 32px}
+.vh{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0 12px}
+.vh h2{font-size:26px}
+.vh p{margin:0;color:var(--mute);font-size:14px}
+.menuBtn{display:none}
+@media(max-width:760px){.menuBtn{display:inline-flex}}
+.car{position:relative;border-radius:12px;overflow:hidden;background:var(--p3)}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-behavior:smooth}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;position:relative}
+.slide img{display:block;width:100%;height:100%;object-fit:cover}
+.cb{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#0009;color:#fff;display:grid;place-items:center;z-index:2}
+.cb.l{left:8px}.cb.r{right:8px}
+.dots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:6px;z-index:2;pointer-events:none}
+.dots span{width:7px;height:7px;border-radius:50%;background:#fff6}
+.dots span.on{background:#fff;width:18px;border-radius:4px}
+.hero .slide{aspect-ratio:21/8;min-height:220px}
+.hero .cap{position:absolute;inset:auto 0 0 0;padding:clamp(16px,3vw,32px);padding-bottom:36px;background:linear-gradient(transparent,#000c);color:#fff;display:flex;align-items:end;gap:16px;flex-wrap:wrap}
+.hero .cap h3{font-size:clamp(24px,3.4vw,40px)}
+.hero .cap p{margin:4px 0 0;opacity:.85;max-width:52ch}
+.hero .cap .tb{margin-inline-start:auto;background:var(--acc);color:var(--acc-ink);border:0;font-weight:600}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:5px;background:#fff2;margin-bottom:8px}
+</style>
+<main class="view" id="view">
+  <button class="tb menuBtn" id="bMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Categorías</button>
+  <section aria-label="Destacados"><div id="hero"></div></section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--p2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}
+.card.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.card .car{border-radius:0;aspect-ratio:4/3}
+.card .cb{width:36px;height:36px;opacity:0;transition:opacity .15s}
+.card:hover .cb,.card:focus-within .cb{opacity:1}
+@media(hover:none){.card .cb{opacity:1}}
+.cbody{padding:12px;display:grid;gap:6px;flex:1}
+.cbody .cat{font-size:13px;color:var(--mute)}
+.cbody h3{font-size:17px}
+.cbody .row{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px}
+.price{font-family:"Chakra Petch";font-weight:700;font-size:20px;white-space:nowrap}
+.stock{font-size:13px;color:var(--mute);white-space:nowrap}
+.stock.low{color:var(--hot)}
+.ib{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--p1);display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px}
+.ib.add{background:var(--acc);color:var(--acc-ink);border:0;margin-inline-start:auto}
+.ib.del:hover{color:var(--hot);border-color:var(--hot)}
+.empty{padding:48px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.sample{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+  <div class="vh"><h2 id="gTitle">Catálogo</h2><p id="gSub"></p></div>
+  <div class="grid" id="grid"></div>
+  <p class="sample" id="sampleNote">Los productos iniciales son de ejemplo; elimínalos y da de alta los tuyos.</p>
+</main>
+
+<style>
+.insp{border-inline-end:0;border-inline-start:1px solid var(--line)}
+.ibody{overflow:auto;padding:14px;display:grid;gap:14px;align-content:start}
+.insp .car{aspect-ratio:4/3}
+.prop{display:grid;grid-template-columns:90px 1fr;gap:4px 10px;font-size:14px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.prop dt{color:var(--mute)}.prop dd{margin:0}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--p2)}
+.qty button{width:44px;height:44px;border:0;background:none;font-size:20px}
+.qty span{min-width:32px;text-align:center}
+.iact{display:flex;gap:8px;flex-wrap:wrap}
+.iact .tb{flex:1;justify-content:center}
+.tb.danger{color:var(--hot)}
+.tb.danger:hover{border-color:var(--hot)}
+.closeI{display:none}
+@media(max-width:1100px){.insp{position:fixed;inset:auto 0 0 0;max-height:82dvh;border-radius:16px 16px 0 0;border:1px solid var(--line);z-index:30;transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 40px #0006}.insp.open{transform:none}.closeI{display:grid}}
+</style>
+<aside class="panel insp" id="insp" aria-label="Inspector">
+  <div class="ph"><b>Inspector</b><button class="ib closeI" id="closeI" aria-label="Cerrar inspector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ibody" id="ibody"></div>
+</aside>
+</div>
+
+<style>
+.status{display:flex;gap:18px;align-items:center;padding:6px 14px;background:var(--p1);border-top:1px solid var(--line);font-size:13px;color:var(--mute);flex-wrap:wrap}
+#stSave::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-inline-end:6px}
+#stSave.warn::before{background:var(--hot)}
+</style>
+<footer class="status"><span id="stSave" class="ok">Listo</span><span id="stProd" class="num"></span><span id="stCart" class="num"></span><span style="margin-inline-start:auto">Precios en MXN, IVA 16% incluido</span></footer>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#0008;z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+.scrim.open{display:flex}
+.win{background:var(--p1);border:1px solid var(--line);border-radius:14px;width:min(640px,100%);max-height:92dvh;display:flex;flex-direction:column;box-shadow:0 20px 60px #0008}
+.win .ph{padding:12px 16px}
+.wb{padding:16px;overflow:auto;display:grid;gap:14px}
+.wf{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.fld{display:grid;gap:6px;font-size:14px;font-weight:500}
+.fld input,.fld select,.fld textarea{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--p2);padding:8px 12px;font-size:16px;font-weight:400}
+.fld textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);font-size:14px}
+.drop.over{border-color:var(--acc);color:var(--acc)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs div{position:relative;width:84px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:14px;line-height:1}
+.err{color:var(--hot);font-size:14px;margin:0}
+</style>
+<div class="scrim" id="mAdd" role="dialog" aria-modal="true" aria-labelledby="tAdd">
+ <form class="win" id="fAdd" novalidate>
+  <div class="ph"><b id="tAdd">Alta de producto</b><button type="button" class="ib" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="wb">
+   <label class="fld">Nombre<input name="pname" required maxlength="80" placeholder="Ej. Funda folio con soporte"></label>
+   <div class="two">
+    <label class="fld">Precio (MXN)<input name="price" type="number" min="0" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+    <label class="fld">Existencias<input name="stock" type="number" min="0" step="1" inputmode="numeric" value="10"></label>
+    <label class="fld">Categoría<input name="cat" list="catList" required placeholder="Ej. Accesorios"><datalist id="catList"></datalist></label>
+   </div>
+   <label class="fld">Descripción<textarea name="desc" maxlength="600" placeholder="Material, compatibilidad, colores…"></textarea></label>
+   <div class="fld">Imágenes del carrusel (hasta 6)
+    <label class="drop" id="drop">Toca para elegir fotos o arrástralas aquí<input id="file" type="file" accept="image/*" multiple hidden></label>
+    <div class="thumbs" id="thumbs"></div>
+    <small style="color:var(--mute);font-weight:400">Si no subes imágenes se genera una portada automática.</small>
+   </div>
+   <p class="err" id="addErr" hidden></p>
+  </div>
+  <div class="wf"><button type="button" class="tb" data-close>Cancelar</button><button class="tb pri" type="submit">Guardar producto</button></div>
+ </form>
+</div>
+
+<style>
+.cart{position:fixed;inset:0 0 0 auto;width:min(420px,100vw);background:var(--p1);border-inline-start:1px solid var(--line);z-index:45;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .25s;box-shadow:-10px 0 40px #0006}
+.cart.open{transform:none}
+.clist{flex:1;overflow:auto;padding:12px;display:grid;gap:10px;align-content:start}
+.ci{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.ci img{width:64px;height:52px;object-fit:cover;border-radius:6px}
+.ci h4{margin:0;font-size:15px;font-weight:600}
+.ci .num{font-size:14px;color:var(--mute)}
+.ci .qty{grid-column:2/4;justify-self:start}
+.ci .rm{grid-column:3;grid-row:1;align-self:start}
+.tot{padding:14px 16px;border-top:1px solid var(--line);display:grid;gap:6px}
+.tot div{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.tot .big{font-size:22px;color:var(--ink);font-family:"Chakra Petch";font-weight:700}
+.tot .iact{margin-top:8px}
+</style>
+<aside class="cart" id="cart" aria-label="Carrito">
+  <div class="ph"><b>Carrito</b><button class="ib" id="closeCart" aria-label="Cerrar carrito"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="clist" id="clist"></div>
+  <div class="tot">
+    <div><span>Subtotal sin IVA</span><span class="num" id="tSub"></span></div>
+    <div><span>IVA 16%</span><span class="num" id="tIva"></span></div>
+    <div class="big"><span>Total</span><span class="num" id="tTot"></span></div>
+    <div class="iact"><button class="tb" id="bEmpty">Vaciar</button><button class="tb" id="bCartCalc">Calcular</button><button class="tb pri" id="bPay">Cobrar</button></div>
+  </div>
+</aside>
+
+<style>
+.calc{position:fixed;z-index:60;width:300px;background:var(--p1);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px #0009;display:none;touch-action:none}
+.calc.open{display:block}
+.calc .ph{cursor:grab;user-select:none}
+.disp{margin:12px;padding:10px 14px;border-radius:10px;background:var(--p3);text-align:end}
+.disp small{display:block;min-height:20px;color:var(--mute);font-size:13px;font-family:"IBM Plex Mono"}
+.disp output{display:block;font-family:"Chakra Petch";font-weight:700;font-size:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 12px 12px}
+.keys button{height:52px;border-radius:8px;border:1px solid var(--line);background:var(--p2);font-size:19px;font-weight:500}
+.keys button:active{transform:scale(.96)}
+.keys .op{color:var(--acc);font-weight:600}
+.keys .eq{background:var(--acc);color:var(--acc-ink);border:0}
+.keys .wide{grid-column:span 2}
+.keys .fn{font-size:14px;color:var(--mute)}
+</style>
+<section class="calc" id="calc" aria-label="Calculadora">
+  <div class="ph" id="calcBar"><b>Calculadora</b><button class="ib" id="closeCalc" aria-label="Cerrar calculadora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="disp"><small id="cExpr"></small><output id="cOut">0</output></div>
+  <div class="keys" id="keys">
+    <button data-k="C" class="fn">C</button><button data-k="back" class="fn" aria-label="Borrar">⌫</button><button data-k="%" class="fn">%</button><button data-k="/" class="op">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*" class="op">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-" class="op">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+" class="op">+</button>
+    <button data-k="neg" class="fn">±</button><button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="eq">=</button>
+    <button data-k="cart" class="fn wide">Total carrito</button><button data-k="iva" class="fn wide">+ IVA 16%</button>
+  </div>
+</section>
+
+<div class="scrim" id="mData" role="dialog" aria-modal="true" aria-labelledby="tData">
+ <div class="win">
+  <div class="ph"><b id="tData">Datos del catálogo</b><button type="button" class="ib" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="wb">
+   <p style="margin:0;color:var(--mute);font-size:14px">El catálogo se guarda en este navegador. Copia el JSON para respaldarlo, o pega uno para importarlo en otra tablet.</p>
+   <label class="fld">JSON<textarea id="json" style="min-height:200px;font-family:'IBM Plex Mono';font-size:13px"></textarea></label>
+   <p class="err" id="dataErr" hidden></p>
+  </div>
+  <div class="wf"><button class="tb danger" id="bReset">Restablecer ejemplo</button><button class="tb" id="bCopy">Copiar</button><button class="tb pri" id="bImport">Importar</button></div>
+ </div>
+</div>
+
+<div class="scrim" id="mConf" role="alertdialog" aria-modal="true" aria-labelledby="tConf">
+ <div class="win" style="width:min(420px,100%)">
+  <div class="wb"><h3 id="tConf" style="font-size:20px"></h3><p id="pConf" style="margin:0;color:var(--mute)"></p></div>
+  <div class="wf"><button class="tb" data-close>Cancelar</button><button class="tb pri" id="bConf"></button></div>
+ </div>
+</div>
+
+<style>
+.toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:80;transition:.2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const VERSION='1.0.0', KEY='tiendaEngine.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mxn=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'});
+const money=n=>mxn.format(+n||0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+$('#ver').textContent='v'+VERSION;
+
+/* ---------- imágenes generadas ---------- */
+function art(h,v,label){
+  const shapes=[
+   `<rect x='120' y='60' width='160' height='190' rx='16' fill='#0006' transform='translate(10 12)'/><rect x='120' y='60' width='160' height='190' rx='16' fill='hsl(${h},25%,88%)'/><rect x='132' y='74' width='136' height='150' rx='8' fill='hsl(${h},60%,22%)'/><circle cx='200' cy='238' r='5' fill='hsl(${h},20%,60%)'/>`,
+   `<g fill='hsl(${h+20},80%,70%)' opacity='.9'>${[0,1,2].map(i=>`<circle cx='${130+i*70}' cy='150' r='${38-i*6}'/>`).join('')}</g><circle cx='130' cy='150' r='14' fill='hsl(${h},60%,20%)'/>`,
+   `<g stroke='hsl(${h+30},80%,72%)' stroke-width='10' stroke-linecap='round' fill='none'><path d='M80 210 L170 120 L230 170 L320 80'/></g><circle cx='320' cy='80' r='16' fill='#fff'/>`];
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${h},55%,${34+v*6}%)'/><stop offset='1' stop-color='hsl(${h+40},65%,12%)'/></linearGradient></defs><rect width='400' height='300' fill='url(#g)'/><circle cx='340' cy='40' r='110' fill='#fff' opacity='.06'/>${shapes[v%3]}<text x='20' y='280' font-family='sans-serif' font-size='18' font-weight='700' fill='#fff' opacity='.75'>${esc(label).slice(0,28)}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+const autoImgs=(name,n=3)=>{let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return Array.from({length:n},(_,i)=>art(h,i,name))};
+
+const SAMPLE=[
+ ['Funda folio con soporte','Fundas',549,14,'Funda tipo libro con cierre magnético y soporte en dos ángulos. Protege pantalla y esquinas.'],
+ ['Teclado Bluetooth plegable','Teclados',899,6,'Teclado de tres secciones, batería de 60 h y conexión con hasta 3 dispositivos.'],
+ ['Lápiz óptico activo','Accesorios',699,9,'Punta fina de 1.5 mm, rechazo de palma y carga por USB‑C.'],
+ ['Cargador USB‑C 30 W','Energía',379,22,'Carga rápida PD 3.0, compacto, con cable de 1 m incluido.'],
+ ['Audífonos inalámbricos','Audio',1199,4,'Cancelación de ruido, 30 h con estuche y modo de baja latencia.'],
+ ['Mica de vidrio templado','Protección',199,40,'Dureza 9H, anti huellas, kit de instalación sin burbujas.'],
+ ['Soporte de aluminio','Accesorios',459,11,'Altura y ángulo ajustables, base antideslizante.'],
+ ['Memoria microSD 128 GB','Almacenamiento',329,3,'Clase 10 U3, ideal para fotos y video.']
+].map(([name,cat,price,stock,desc],i)=>({id:'s'+i,name,cat,price,stock,desc,imgs:autoImgs(name),created:i,sample:true}));
+
+/* ---------- estado ---------- */
+let S={products:SAMPLE.slice(),cart:{}};
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(Array.isArray(d.products))S={products:d.products,cart:d.cart||{}}}}catch(e){}
+let cat='Todos',query='',order='new',selId=null;
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));setStatus('Guardado','ok')}
+  catch(e){setStatus('No se pudo guardar (almacenamiento lleno o no disponible)','warn')}
+}
+function setStatus(t,c){const s=$('#stSave');s.textContent=t;s.className=c}
+const toast=(()=>{let t;return m=>{const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(t);t=setTimeout(()=>el.classList.remove('on'),2200)}})();
+const byId=id=>S.products.find(p=>p.id===id);
+
+/* ---------- carrusel ---------- */
+function carousel(imgs,alt,extra=''){
+  const many=imgs.length>1;
+  return `<div class="car">
+   <div class="track" tabindex="0" aria-label="Imágenes de ${esc(alt)}">${imgs.map((src,i)=>`<div class="slide">${extra?extra(i):''}<img src="${esc(src)}" alt="${esc(alt)} ${i+1}" loading="lazy" draggable="false"></div>`).join('')}</div>
+   ${many?`<button class="cb l" data-dir="-1" aria-label="Anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6"/></svg></button><button class="cb r" data-dir="1" aria-label="Siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></button><div class="dots">${imgs.map((_,i)=>`<span class="${i?'':'on'}"></span>`).join('')}</div>`:''}
+  </div>`;
+}
+function go(track,dir){
+  const w=track.clientWidth,n=track.children.length,i=Math.round(track.scrollLeft/w);
+  let j=i+dir; if(j<0)j=n-1; if(j>=n)j=0;
+  track.scrollTo({left:j*w});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.cb');if(!b)return;e.stopPropagation();go(b.parentElement.querySelector('.track'),+b.dataset.dir)},true);
+document.addEventListener('scroll',e=>{
+  const t=e.target; if(!t.classList||!t.classList.contains('track'))return;
+  const i=Math.round(t.scrollLeft/t.clientWidth),d=t.parentElement.querySelectorAll('.dots span');
+  d.forEach((s,k)=>s.classList.toggle('on',k===i));
+},true);
+document.addEventListener('keydown',e=>{const t=e.target;if(t.classList&&t.classList.contains('track')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();go(t,e.key==='ArrowLeft'?-1:1)}});
+
+/* ---------- render ---------- */
+const cats=()=>{const m={};S.products.forEach(p=>m[p.cat]=(m[p.cat]||0)+1);return m};
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+function renderTree(){
+  const m=cats(),keys=Object.keys(m).sort((a,b)=>a.localeCompare(b,'es'));
+  $('#tree').innerHTML=[`<button class="node ${cat==='Todos'?'on':''}" data-cat="Todos"><i style="background:var(--acc)"></i>Todos<span class="c num">${S.products.length}</span></button>`]
+   .concat(keys.map(k=>`<button class="node ${cat===k?'on':''}" data-cat="${esc(k)}"><i style="background:hsl(${hue(k)},60%,55%)"></i>${esc(k)}<span class="c num">${m[k]}</span></button>`)).join('');
+  $('#catList').innerHTML=keys.map(k=>`<option value="${esc(k)}">`).join('');
+  $('#countAll').textContent=S.products.length+' obj.';
+}
+function list(){
+  const q=query.trim().toLowerCase();
+  let a=S.products.filter(p=>(cat==='Todos'||p.cat===cat)&&(!q||(p.name+' '+p.cat+' '+p.desc).toLowerCase().includes(q)));
+  const f={new:(x,y)=>(y.created||0)-(x.created||0),pa:(x,y)=>x.price-y.price,pd:(x,y)=>y.price-x.price,az:(x,y)=>x.name.localeCompare(y.name,'es')}[order];
+  return a.sort(f);
+}
+function renderHero(){
+  const feat=S.products.slice().sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,4);
+  if(!feat.length){$('#hero').innerHTML='';return}
+  $('#hero').innerHTML=`<div class="hero">${carousel(feat.map(p=>p.imgs[0]),'Destacados',i=>`<div class="cap"><div><span class="tag">${esc(feat[i].cat)}</span><h3>${esc(feat[i].name)}</h3><p>${esc(feat[i].desc).slice(0,110)}</p></div><span class="price">${money(feat[i].price)}</span><button class="tb" data-open="${esc(feat[i].id)}">Ver producto</button></div>`)}</div>`;
+}
+const stockTxt=p=>p.stock<=0?'Agotado':p.stock<=5?`Quedan ${p.stock}`:`${p.stock} en existencia`;
+function renderGrid(){
+  const a=list();
+  $('#gTitle').textContent=cat==='Todos'?'Catálogo':cat;
+  $('#gSub').textContent=`${a.length} producto${a.length===1?'':'s'}${query?` para “${query}”`:''}`;
+  $('#grid').innerHTML=a.length?a.map(p=>`<article class="card ${p.id===selId?'sel':''}" data-id="${esc(p.id)}">
+    ${carousel(p.imgs,p.name)}
+    <div class="cbody" data-open="${esc(p.id)}">
+     <span class="cat">${esc(p.cat)}</span><h3>${esc(p.name)}</h3>
+     <span class="stock ${p.stock<=5?'low':''}">${stockTxt(p)}</span>
+     <div class="row"><span class="price">${money(p.price)}</span>
+      <button class="ib del" data-del="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+      <button class="ib add" data-add="${esc(p.id)}" aria-label="Agregar ${esc(p.name)} al carrito" ${p.stock<=0?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button>
+     </div></div></article>`).join('')
+   :`<div class="empty" style="grid-column:1/-1">Sin productos aquí. <button class="tb pri" data-act="add" style="margin-top:12px">Dar de alta el primero</button></div>`;
+  $('#sampleNote').hidden=!S.products.some(p=>p.sample);
+}
+let iq=1;
+function renderInsp(){
+  const p=byId(selId),b=$('#ibody');
+  if(!p){b.innerHTML=`<div class="empty">Toca un producto para ver sus propiedades aquí.</div>`;return}
+  const inCart=S.cart[p.id]||0;
+  b.innerHTML=`${carousel(p.imgs,p.name)}
+   <div><span class="stock">${esc(p.cat)}</span><h2 style="font-size:24px;margin-top:4px">${esc(p.name)}</h2></div>
+   <div class="price" style="font-size:30px">${money(p.price)}</div>
+   <p style="margin:0">${esc(p.desc)||'<span style="color:var(--mute)">Sin descripción.</span>'}</p>
+   <dl class="prop"><dt>Existencias</dt><dd class="num">${p.stock}</dd><dt>En carrito</dt><dd class="num">${inCart}</dd><dt>Imágenes</dt><dd class="num">${p.imgs.length}</dd><dt>ID</dt><dd class="num" style="overflow-wrap:anywhere">${esc(p.id)}</dd></dl>
+   <div class="iact"><div class="qty"><button data-iq="-1" aria-label="Menos">−</button><span class="num" id="iqv">${iq}</span><button data-iq="1" aria-label="Más">+</button></div>
+    <button class="tb pri" data-addq="${esc(p.id)}" ${p.stock<=0?'disabled':''}>Agregar al carrito</button></div>
+   <button class="tb danger" data-del="${esc(p.id)}">Eliminar producto</button>`;
+}
+function renderCart(){
+  const items=Object.entries(S.cart).map(([id,q])=>({p:byId(id),q})).filter(x=>x.p);
+  const tot=items.reduce((s,x)=>s+x.p.price*x.q,0),n=items.reduce((s,x)=>s+x.q,0);
+  $('#cartN').textContent=n;
+  $('#clist').innerHTML=items.length?items.map(({p,q})=>`<div class="ci"><img src="${esc(p.imgs[0])}" alt=""><div><h4>${esc(p.name)}</h4><span class="num">${money(p.price)} c/u · ${money(p.price*q)}</span></div>
+     <button class="ib rm del" data-rm="${esc(p.id)}" aria-label="Quitar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+     <div class="qty"><button data-cq="${esc(p.id)}" data-d="-1" aria-label="Menos">−</button><span class="num">${q}</span><button data-cq="${esc(p.id)}" data-d="1" aria-label="Más">+</button></div></div>`).join('')
+   :`<div class="empty">Tu carrito está vacío.</div>`;
+  const sub=tot/1.16;
+  $('#tSub').textContent=money(sub);$('#tIva').textContent=money(tot-sub);$('#tTot').textContent=money(tot);
+  $('#stCart').textContent=`Carrito: ${n} art. · ${money(tot)}`;
+  return tot;
+}
+const cartTotal=()=>Object.entries(S.cart).reduce((s,[id,q])=>{const p=byId(id);return s+(p?p.price*q:0)},0);
+function renderAll(){renderTree();renderHero();renderGrid();renderInsp();renderCart();$('#stProd').textContent=`${S.products.length} productos`}
+
+/* ---------- acciones ---------- */
+function addToCart(id,q=1){
+  const p=byId(id);if(!p)return;
+  const cur=S.cart[id]||0;
+  if(cur+q>p.stock){toast(`Solo hay ${p.stock} en existencia`);q=Math.max(0,p.stock-cur);if(!q)return}
+  S.cart[id]=cur+q;save();renderCart();renderInsp();toast(`${p.name} ×${q} agregado`);
+}
+let confFn=null;
+function confirmBox(t,p,ok,fn){$('#tConf').textContent=t;$('#pConf').textContent=p;$('#bConf').textContent=ok;confFn=fn;open('#mConf')}
+$('#bConf').onclick=()=>{close('#mConf');confFn&&confFn()};
+function delProduct(id){
+  const p=byId(id);if(!p)return;
+  confirmBox('¿Eliminar producto?',`“${p.name}” se quitará del catálogo y del carrito.`,'Eliminar',()=>{
+    S.products=S.products.filter(x=>x.id!==id);delete S.cart[id];
+    if(selId===id){selId=null;$('#insp').classList.remove('open')}
+    if(cat!=='Todos'&&!S.products.some(x=>x.cat===cat))cat='Todos';
+    save();renderAll();toast('Producto eliminado');
+  });
+}
+function select(id){selId=id;iq=1;renderGrid();renderInsp();$('#insp').classList.add('open')}
+function open(s){$(s).classList.add('open')}
+function close(s){$(s).classList.remove('open')}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-add],[data-del],[data-open],[data-addq],[data-iq],[data-rm],[data-cq],[data-cat],[data-close],[data-act]');
+  if(!t)return;
+  const d=t.dataset;
+  if(d.add){addToCart(d.add)}
+  else if(d.del){delProduct(d.del)}
+  else if(d.addq){addToCart(d.addq,iq)}
+  else if(d.iq){const p=byId(selId);iq=Math.max(1,Math.min(p?Math.max(1,p.stock):99,iq+ +d.iq));$('#iqv').textContent=iq}
+  else if(d.rm){delete S.cart[d.rm];save();renderCart();renderInsp()}
+  else if(d.cq){const p=byId(d.cq),q=(S.cart[d.cq]||0)+ +d.d;if(q<=0)delete S.cart[d.cq];else if(p&&q>p.stock){toast(`Solo hay ${p.stock}`);return}else S.cart[d.cq]=q;save();renderCart();renderInsp()}
+  else if(d.cat!==undefined){cat=d.cat;$('#side').classList.remove('open');renderTree();renderGrid();$('#view').scrollTo({top:0})}
+  else if(d.close!==undefined){t.closest('.scrim').classList.remove('open')}
+  else if(d.act==='add'){openAdd()}
+  else if(d.open){select(d.open)}
+});
+document.querySelectorAll('.scrim').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.remove('open')}));
+$('#q').addEventListener('input',e=>{query=e.target.value;renderGrid()});
+$('#ord').addEventListener('change',e=>{order=e.target.value;renderGrid()});
+$('#bCat').onclick=()=>{cat='Todos';query='';$('#q').value='';renderTree();renderGrid();$('#view').scrollTo({top:0})};
+$('#bMenu').onclick=()=>$('#side').classList.toggle('open');
+$('#side').addEventListener('click',e=>{if(e.target.id==='side')e.currentTarget.classList.remove('open')});
+$('#closeI').onclick=()=>close('#insp');
+$('#bCart').onclick=()=>open('#cart');$('#closeCart').onclick=()=>close('#cart');
+$('#bEmpty').onclick=()=>{if(!Object.keys(S.cart).length)return;confirmBox('¿Vaciar carrito?','Se quitarán todos los artículos.','Vaciar',()=>{S.cart={};save();renderCart();renderInsp()})};
+$('#bPay').onclick=()=>{const t=cartTotal();if(!t){toast('El carrito está vacío');return}
+  confirmBox('Cobrar venta',`Total ${money(t)}. Se descontarán las existencias y se vaciará el carrito.`,'Confirmar cobro',()=>{
+   for(const[id,q]of Object.entries(S.cart)){const p=byId(id);if(p)p.stock=Math.max(0,p.stock-q)}
+   S.cart={};save();renderAll();toast(`Venta registrada: ${money(t)}`)})};
+
+/* ---------- alta ---------- */
+let pend=[];
+function openAdd(){$('#fAdd').reset();pend=[];drawThumbs();$('#addErr').hidden=true;if(cat!=='Todos')$('#fAdd').cat.value=cat;open('#mAdd');setTimeout(()=>$('#fAdd').pname.focus(),50)}
+$('#bAdd').onclick=openAdd;
+function drawThumbs(){$('#thumbs').innerHTML=pend.map((s,i)=>`<div><img src="${esc(s)}" alt=""><button type="button" data-ti="${i}" aria-label="Quitar imagen">×</button></div>`).join('')}
+$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(b){pend.splice(+b.dataset.ti,1);drawThumbs()}});
+function shrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const m=900,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.8))};
+  im.onerror=()=>{URL.revokeObjectURL(url);rej()};im.src=url})}
+async function takeFiles(files){
+  for(const f of [...files].filter(f=>f.type.startsWith('image/'))){if(pend.length>=6){toast('Máximo 6 imágenes');break}
+    try{pend.push(await shrink(f))}catch(e){toast('No se pudo leer una imagen')}}
+  drawThumbs();
+}
+$('#file').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
+const dr=$('#drop');
+['dragenter','dragover'].forEach(ev=>dr.addEventListener(ev,e=>{e.preventDefault();dr.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>dr.addEventListener(ev,e=>{e.preventDefault();dr.classList.remove('over')}));
+dr.addEventListener('drop',e=>takeFiles(e.dataTransfer.files));
+$('#fAdd').addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,er=$('#addErr');
+  const name=f.pname.value.trim(),price=parseFloat(f.price.value),catv=f.cat.value.trim(),stock=Math.max(0,parseInt(f.stock.value||'0',10));
+  const miss=[!name&&'nombre',!(price>=0)&&'precio',!catv&&'categoría'].filter(Boolean);
+  if(miss.length){er.textContent='Falta: '+miss.join(', ')+'.';er.hidden=false;return}
+  const p={id:uid(),name,price:Math.round(price*100)/100,cat:catv,stock,desc:f.desc.value.trim(),imgs:pend.length?pend.slice():autoImgs(name),created:Date.now()};
+  S.products.push(p);save();close('#mAdd');cat='Todos';renderAll();select(p.id);toast('Producto dado de alta');
+});
+
+/* ---------- datos ---------- */
+$('#bData').onclick=()=>{$('#json').value=JSON.stringify(S.products,null,1);$('#dataErr').hidden=true;open('#mData')};
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#json').value);toast('JSON copiado')}catch(e){$('#json').select();toast('Selecciona y copia manualmente')}};
+$('#bImport').onclick=()=>{try{const a=JSON.parse($('#json').value);if(!Array.isArray(a))throw 0;
+  S.products=a.filter(p=>p&&p.name).map((p,i)=>({id:String(p.id||uid()),name:String(p.name),cat:String(p.cat||'General'),price:+p.price||0,stock:Math.max(0,parseInt(p.stock,10)||0),desc:String(p.desc||''),imgs:Array.isArray(p.imgs)&&p.imgs.length?p.imgs.map(String):autoImgs(String(p.name)),created:+p.created||i}));
+  S.cart={};cat='Todos';selId=null;save();renderAll();close('#mData');toast(`${S.products.length} productos importados`)}
+  catch(e){$('#dataErr').textContent='El texto no es un JSON de productos válido.';$('#dataErr').hidden=false}};
+$('#bReset').onclick=()=>confirmBox('¿Restablecer catálogo de ejemplo?','Se reemplazarán tus productos y se vaciará el carrito.','Restablecer',()=>{S={products:SAMPLE.map(p=>({...p})),cart:{}};cat='Todos';selId=null;save();renderAll();close('#mData')});
+
+/* ---------- calculadora ---------- */
+const C={cur:'0',acc:null,op:null,fresh:false,expr:''};
+const sym={'+':'+','-':'−','*':'×','/':'÷'};
+const fmt=n=>{if(!isFinite(n))return 'Error';const r=+n.toPrecision(12);return String(r)};
+function calcShow(){$('#cOut').textContent=C.cur;$('#cExpr').textContent=C.expr}
+function apply(a,b,op){return op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:b===0?NaN:a/b}
+function key(k){
+  if(C.cur==='Error'&&k!=='C'){C.cur='0';C.acc=null;C.op=null;C.expr=''}
+  if(/^[0-9]$/.test(k)){C.cur=(C.fresh||C.cur==='0')?k:(C.cur.length<15?C.cur+k:C.cur);C.fresh=false}
+  else if(k==='.'){if(C.fresh){C.cur='0.';C.fresh=false}else if(!C.cur.includes('.'))C.cur+='.'}
+  else if(k==='C'){Object.assign(C,{cur:'0',acc:null,op:null,fresh:false,expr:''})}
+  else if(k==='back'){if(!C.fresh)C.cur=C.cur.length>1?C.cur.slice(0,-1):'0'}
+  else if(k==='neg'){C.cur=C.cur.startsWith('-')?C.cur.slice(1):(C.cur==='0'?'0':'-'+C.cur)}
+  else if(k==='%'){const v=+C.cur;C.cur=fmt(C.acc!==null&&(C.op==='+'||C.op==='-')?C.acc*v/100:v/100);C.fresh=true}
+  else if(sym[k]){const v=+C.cur;if(C.op&&!C.fresh)C.acc=apply(C.acc,v,C.op);else if(C.acc===null||!C.op)C.acc=v;C.op=k;C.cur=fmt(C.acc);C.fresh=true;C.expr=`${fmt(C.acc)} ${sym[k]}`}
+  else if(k==='='){if(C.op){const v=+C.cur;C.expr=`${fmt(C.acc)} ${sym[C.op]} ${fmt(v)} =`;C.cur=fmt(apply(C.acc,v,C.op));C.acc=null;C.op=null;C.fresh=true}}
+  else if(k==='cart'){C.cur=fmt(Math.round(cartTotal()*100)/100);C.fresh=true;C.expr='Total del carrito'}
+  else if(k==='iva'){C.cur=fmt(Math.round(+C.cur*1.16*100)/100);C.fresh=true;C.expr='Con IVA 16%'}
+  calcShow();
+}
+$('#keys').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)key(b.dataset.k)});
+function openCalc(){const c=$('#calc');if(!c.style.left){c.style.left=Math.max(8,innerWidth-320)+'px';c.style.top='76px'}open('#calc');calcShow()}
+$('#bCalc').onclick=()=>$('#calc').classList.contains('open')?close('#calc'):openCalc();
+$('#bCartCalc').onclick=()=>{openCalc();key('cart')};
+$('#closeCalc').onclick=()=>close('#calc');
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){document.querySelectorAll('.scrim.open,.cart.open,.insp.open,.side.open').forEach(x=>x.classList.remove('open'));return}
+  if(!$('#calc').classList.contains('open')||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  const m={Enter:'=','=':'=',Backspace:'back',Delete:'C',',':'.'};const k=m[e.key]||e.key;
+  if(/^[0-9.+\-*/%]$/.test(k)||['=','back','C'].includes(k)){e.preventDefault();key(k)}
+});
+{const bar=$('#calcBar'),c=$('#calc');let sx,sy,ox,oy,drag=false;
+ bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag=true;sx=e.clientX;sy=e.clientY;ox=c.offsetLeft;oy=c.offsetTop;bar.setPointerCapture(e.pointerId)});
+ bar.addEventListener('pointermove',e=>{if(!drag)return;c.style.left=Math.min(innerWidth-c.offsetWidth,Math.max(0,ox+e.clientX-sx))+'px';c.style.top=Math.min(innerHeight-60,Math.max(0,oy+e.clientY-sy))+'px'});
+ bar.addEventListener('pointerup',()=>drag=false);}
+
+/* ---------- carrusel destacado automático ---------- */
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let heroHold=0;$('#hero').addEventListener('pointerdown',()=>heroHold=Date.now());
+if(!still)setInterval(()=>{const t=document.querySelector('.hero .track');if(t&&Date.now()-heroHold>8000&&!document.hidden)go(t,1)},5000);
+
+renderAll();
+}
+</script>
+</body>
+</html>
